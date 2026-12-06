@@ -132,3 +132,12 @@ test_module_signature_failure_is_wrong_entry_not_resign() {   # regresión SC222
     printf '[FAIL] Module signatures are not enforced\n' | given_eac_status
     out="$(eac_verify)"; assert_contains "$out" "entrada equivocada"; assert_not_contains "$out" "re-firmado"
 }
+test_backup_survives_unreadable_optional_file() {   # regresión: grub.cfg ilegible abortaba la copia
+    [[ "$(id -u)" -eq 0 ]] && return 0                # como root todo es legible: no aplica
+    mkdir -p "$CEI_BOOT_DIR/grub"; echo x >"$CEI_BOOT_DIR/grub/grub.cfg"; chmod 000 "$CEI_BOOT_DIR/grub/grub.cfg"
+    mkdir -p "$CEI_SBCTL_DIR/keys"
+    rc=0; out="$(backup_create 2>&1)" || rc=$?
+    chmod 600 "$CEI_BOOT_DIR/grub/grub.cfg"
+    assert_rc "$rc" 0; assert_contains "$out" "No se pudo copiar"; assert_contains "$out" "Copia creada"
+    [[ -f "$(backup_latest)/sbctl-dir.tar.gz" ]] || _fail "la copia quedó incompleta"
+}

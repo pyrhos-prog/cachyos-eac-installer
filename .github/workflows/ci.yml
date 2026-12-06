@@ -12,10 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Versión fijada: la del runner cambia con la imagen y da resultados distintos.
+      # El código también pasa limpio con v0.9.0, v0.10.0 y v0.11.0.
       - name: ShellCheck (código, todas las severidades)
-        run: shellcheck -x -s bash -S style cachyos-eac-setup.sh lib/*.sh
+        run: docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.12.0 -x -s bash -S style cachyos-eac-setup.sh lib/*.sh
       - name: ShellCheck (tests, warning+)
-        run: shellcheck -x -s bash -S warning tests/*.sh tests/mocks/*
+        run: docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.12.0 -x -s bash -S warning tests/*.sh tests/mocks/*
 
   tests-arch:
     runs-on: ubuntu-latest

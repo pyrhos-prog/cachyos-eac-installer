@@ -21,21 +21,27 @@ backup_create() {
     fi
     priv_validate || { fail "Se necesitan privilegios para la copia."; return 1; }
 
+    # Comillas simples a propósito: el script corre como root y recibe los valores como
+    # argumentos posicionales ($1..$5), sin interpolarlos en el código.
+    # shellcheck disable=SC2016
     as_root bash -c '
         set -e
         umask 077
-        dir="$1"; esp="$2"; sys_keys="$3"; etc="$4"
+        dir="$1"; esp="$2"; sys_keys="$3"; etc="$4"; boot="$5"
         mkdir -p "$dir"
         chmod 700 "$dir" "$(dirname "$dir")"
-        [ -f "$etc/default/limine" ] && cp -a "$etc/default/limine" "$dir/etc-default-limine"
-        [ -f "$etc/default/grub" ] && cp -a "$etc/default/grub" "$dir/etc-default-grub"
-        [ -f /boot/grub/grub.cfg ] && cp -a /boot/grub/grub.cfg "$dir/grub.cfg"
+        # Copia opcional: si el origen no existe se omite; si no se puede copiar, avisa
+        # pero NO aborta el resto de la copia de seguridad.
+        cpo() { [ -e "$1" ] || return 0; cp -a "$1" "$2" 2>/dev/null || echo "[WARN] No se pudo copiar $1" >&2; }
+        cpo "$etc/default/limine" "$dir/etc-default-limine"
+        cpo "$etc/default/grub" "$dir/etc-default-grub"
+        cpo "$boot/grub/grub.cfg" "$dir/grub.cfg"
         if [ -n "$esp" ]; then
-            [ -f "$esp/limine.conf" ] && cp -a "$esp/limine.conf" "$dir/limine.conf"
-            [ -d "$esp/loader" ] && cp -a "$esp/loader" "$dir/esp-loader"
-            [ -d "$esp/EFI/cachyos-eac" ] && cp -a "$esp/EFI/cachyos-eac" "$dir/esp-EFI-cachyos-eac"
-            [ -d "$esp/EFI/limine" ] && cp -a "$esp/EFI/limine" "$dir/esp-EFI-limine"
-            [ -f "$esp/EFI/refind/refind.conf" ] && cp -a "$esp/EFI/refind/refind.conf" "$dir/refind.conf"
+            cpo "$esp/limine.conf" "$dir/limine.conf"
+            cpo "$esp/loader" "$dir/esp-loader"
+            cpo "$esp/EFI/cachyos-eac" "$dir/esp-EFI-cachyos-eac"
+            cpo "$esp/EFI/limine" "$dir/esp-EFI-limine"
+            cpo "$esp/EFI/refind/refind.conf" "$dir/refind.conf"
         fi
         command -v efibootmgr >/dev/null && efibootmgr -v > "$dir/efibootmgr-v.txt" 2>&1 || true
         if command -v sbctl >/dev/null; then
@@ -45,11 +51,17 @@ backup_create() {
             # Certificados PÚBLICOS enrolados (no contiene claves privadas)
             sbctl --disable-landlock --quiet export-enrolled-keys --dir "$dir/enrolled-public-certs" >/dev/null 2>&1 || true
         fi
-        if [ -d "$sys_keys" ]; then tar -C "$(dirname "$sys_keys")" -czf "$dir/sbctl-dir.tar.gz" "$(basename "$sys_keys")" 2>/dev/null && chmod 600 "$dir/sbctl-dir.tar.gz" || true; fi
+        if [ -d "$sys_keys" ]; then
+            if tar -C "$(dirname "$sys_keys")" -czf "$dir/sbctl-dir.tar.gz" "$(basename "$sys_keys")" 2>/dev/null; then
+                chmod 600 "$dir/sbctl-dir.tar.gz"
+            else
+                echo "[WARN] No se pudo guardar $sys_keys (claves de sbctl)" >&2
+            fi
+        fi
         pacman -Qe > "$dir/pacman-explicit.txt" 2>&1 || true
         pacman -Q  > "$dir/pacman-all.txt" 2>&1 || true
         cp -a /proc/cmdline "$dir/cmdline.txt" 2>/dev/null || true
-    ' _ "$dir" "$ESP" "$CEI_SBCTL_DIR" "$CEI_ETC" || { fail "Falló la copia de seguridad"; return 1; }
+    ' _ "$dir" "$ESP" "$CEI_SBCTL_DIR" "$CEI_ETC" "${CEI_BOOT_DIR:-/boot}" || { fail "Falló la copia de seguridad"; return 1; }
     ok "Copia creada: $dir"
     note "La copia de /var/lib/sbctl incluye claves PRIVADAS: queda en un directorio 700, fichero 600."
 
@@ -86,7 +98,7 @@ backup_rollback() {
         [[ -f "$dir/refind.conf" ]] && run_mut "restaurar refind.conf" cp -a "$dir/refind.conf" "$ESP/EFI/refind/refind.conf"
     fi
     [[ -f "$dir/etc-default-grub" ]] && run_mut "restaurar /etc/default/grub" cp -a "$dir/etc-default-grub" "$CEI_ETC/default/grub"
-    [[ -f "$dir/grub.cfg" ]] && run_mut "restaurar grub.cfg" cp -a "$dir/grub.cfg" /boot/grub/grub.cfg
+    [[ -f "$dir/grub.cfg" ]] && run_mut "restaurar grub.cfg" cp -a "$dir/grub.cfg" "${CEI_BOOT_DIR:-/boot}/grub/grub.cfg"
     local order; order="$(sed -n 's/^BootOrder: //p' "$dir/efibootmgr-v.txt" 2>/dev/null | head -1)"
     if [[ -n "$order" ]]; then run_mut "restaurar BootOrder" efibootmgr --quiet --bootorder "$order"; fi
     ok "Restauración compatible terminada."

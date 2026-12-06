@@ -26,10 +26,16 @@ hw_os()     { sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CEI_ETC/
 hw_kernel() { uname -r; }
 hw_arch()   { uname -m; }
 
-hw_gpus() { have lspci && lspci -nn 2>/dev/null | grep -Ei 'vga|3d controller|display controller' || true; }
+hw_gpus() {
+    have lspci || return 0
+    lspci -nn 2>/dev/null | grep -Ei 'vga|3d controller|display controller' || true
+}
 hw_has_nvidia() { hw_gpus | grep -qi nvidia; }
 hw_has_amd_gpu() { hw_gpus | grep -Eqi 'AMD|ATI|Radeon'; }
-hw_gpu_drivers() { have pacman && pacman -Qq 2>/dev/null | grep -E '^(nvidia|linux-cachyos(-eac)?-nvidia|mesa|vulkan-radeon)' || true; }
+hw_gpu_drivers() {
+    have pacman || return 0
+    pacman -Qq 2>/dev/null | grep -E '^(nvidia|linux-cachyos(-eac)?-nvidia|mesa|vulkan-radeon)' || true
+}
 
 is_uefi() { [[ -d "$CEI_SYS/firmware/efi" ]]; }
 
