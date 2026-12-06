@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# mock de pacman: estado en $MOCK_DIR/pkgs (un paquete por línea); repo en $MOCK_DIR/repo (opcional)
+case "$1" in
+  -Qq) if [[ -n "${2:-}" ]]; then grep -qxF "$2" "$MOCK_DIR/pkgs" 2>/dev/null; exit $?; else cat "$MOCK_DIR/pkgs" 2>/dev/null; exit 0; fi ;;
+  -Qe) cat "$MOCK_DIR/pkgs" 2>/dev/null; exit 0 ;;
+  -Q)  if [[ "${2:-}" == cachyos-settings ]]; then echo "cachyos-settings 1:1.4.8-1"; else cat "$MOCK_DIR/pkgs" 2>/dev/null; fi; exit 0 ;;
+  -Si) if [[ -f "$MOCK_DIR/repo" ]]; then grep -qxF "$2" "$MOCK_DIR/repo"; exit $?; fi; exit 0 ;;
+  *) echo "pacman $*" >>"$MOCK_DIR/calls"
+     [[ -n "${MOCK_PACMAN_S_FAIL:-}" ]] && { echo "error: failed retrieving file" >&2; exit 1; }
+     for a in "$@"; do case "$a" in -*) ;; *) echo "$a" >>"$MOCK_DIR/pkgs" ;; esac; done; exit 0 ;;
+esac

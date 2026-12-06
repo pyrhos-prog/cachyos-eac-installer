@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+slot=""; vv=0
+while [[ $# -gt 0 ]]; do case "$1" in -s) slot="${2#0000:}"; shift ;; -vv) vv=1 ;; esac; shift; done
+if [[ -n "$slot" ]]; then
+  grep "^$slot" "$MOCK_DIR/lspci" 2>/dev/null
+  [[ $vv == 1 && -f "$MOCK_DIR/pasid" ]] && echo "	Capabilities: [2a0] Process Address Space ID (PASID)"
+else cat "$MOCK_DIR/lspci" 2>/dev/null; fi; exit 0

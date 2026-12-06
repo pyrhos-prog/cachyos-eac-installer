@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+case "$*" in *FSTYPE*) echo vfat ;; *TARGET*) echo "${CEI_ESP:-/boot}" ;; *SOURCE*) echo /dev/mock-esp ;; esac; exit 0

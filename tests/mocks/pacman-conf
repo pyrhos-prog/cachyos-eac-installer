@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+if [[ -f "$MOCK_DIR/repos" ]]; then cat "$MOCK_DIR/repos"; else printf 'cachyos\ncore\nextra\n'; fi

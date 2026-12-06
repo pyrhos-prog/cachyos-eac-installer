@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+printf '  sha256:\n    7 : 0xABC\n'; exit 0

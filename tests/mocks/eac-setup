@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034  # eac_req() lee esta línea
+EAC_REQ="lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
+echo "eac-setup $* [EAC_BOOT_MANAGER=${EAC_BOOT_MANAGER:-}]" >>"$MOCK_DIR/calls"; exit 0

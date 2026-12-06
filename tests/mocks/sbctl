@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+case "$1" in
+  status) cat "$MOCK_DIR/sbctl_status" 2>/dev/null ;;
+  list-enrolled-keys) cat "$MOCK_DIR/enrolled" 2>/dev/null ;;
+  list-files|export-enrolled-keys|--disable-landlock) : ;;
+  *) echo "sbctl $*" >>"$MOCK_DIR/calls" ;;
+esac
+exit 0
